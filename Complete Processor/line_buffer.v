@@ -1,15 +1,15 @@
 `timescale 1ns/1ps
 
-module line_buffer (
-    output reg [8*16-1:0] row_a_reg,
-    output reg [8*16-1:0] row_b_reg,
-    output reg [8*16-1:0] row_c_reg,
+module line_buffer #(parameter PIXEL_SIZE = 8, IMG_ROW = 16, IMG_COL = 16) (
+    output reg [PIXEL_SIZE*IMG_COL-1 :0] row_a_reg,
+    output reg [PIXEL_SIZE*IMG_COL-1 :0] row_b_reg,
+    output reg [PIXEL_SIZE*IMG_COL-1 :0] row_c_reg,
 
     output reg rows_rdy,//Conveys to win. gen. that rows are ready for use
     output reg pixel_req,//Asks for pixels from pixel_rdr
 
     input wire pixel_valid,//pixel_rdr says that data sent is valid
-    input wire [7:0] row_in_stream,//pixel data from the pixel_rdr module
+    input wire [PIXEL_SIZE-1 :0] row_in_stream,//pixel data from the pixel_rdr module
     input wire lb_st,//signal indicating start/initialization of the line buffer
     input wire win_set_done,//signal from win. gen. mod. saying current rows
     
@@ -17,7 +17,7 @@ module line_buffer (
     input wire rst 
 );
 
-reg [8*16-1:0] row_d_reg;
+reg [PIXEL_SIZE*IMG_COL-1 :0] row_d_reg;
 reg [1:0] state;
 reg [1:0] next_state;
 reg row_d_valid;
@@ -87,37 +87,37 @@ always @(posedge clk) begin
             LOAD_ABC:
             begin
                 // load rows a, b, c. then make win_gen_st=1 for 1 clk cycle.
-                if (req_cnt < 48) begin
+                if (req_cnt < 3*IMG_COL) begin
                     pixel_req <= 1;
                     req_cnt <= req_cnt + 1;
                 end
 
                 else pixel_req <= 0;
 
-                if (pixel_valid && recv_cnt < 48) begin
+                if (pixel_valid && recv_cnt < 3*IMG_COL) begin
                     /*
-                    for (i=0; i<15; i=i+1) begin
-                        row_a_reg[i*8+:8] <= row_a_reg[(i+1)*8+:8];
-                        row_b_reg[i*8+:8] <= row_b_reg[(i+1)*8+:8];
-                        row_c_reg[i*8+:8] <= row_c_reg[(i+1)*8+:8];
+                    for (i=0; i<IMG_COL-1; i=i+1) begin
+                        row_a_reg[i*PIXEL_SIZE+:PIXEL_SIZE] <= row_a_reg[(i+1)*PIXEL_SIZE+:PIXEL_SIZE];
+                        row_b_reg[i*PIXEL_SIZE+:PIXEL_SIZE] <= row_b_reg[(i+1)*PIXEL_SIZE+:PIXEL_SIZE];
+                        row_c_reg[i*PIXEL_SIZE+:PIXEL_SIZE] <= row_c_reg[(i+1)*PIXEL_SIZE+:PIXEL_SIZE];
                     end
-                    row_a_reg[8*15+:8] <= row_b_reg[0+:8];
-                    row_b_reg[8*15+:8] <= row_c_reg[0+:8];
-                    row_c_reg[8*15+:8] <= row_in_stream;
+                    row_a_reg[PIXEL_SIZE*(IMG_COL-1)+:PIXEL_SIZE] <= row_b_reg[0+:PIXEL_SIZE];
+                    row_b_reg[PIXEL_SIZE*(IMG_COL-1)+:PIXEL_SIZE] <= row_c_reg[0+:PIXEL_SIZE];
+                    row_c_reg[PIXEL_SIZE*(IMG_COL-1)+:pIXEL_SIZE] <= row_in_stream;
                     */
                     
                     recv_cnt <= recv_cnt + 1;
 
-                    if (recv_cnt < 16)
-                        row_a_reg[8*recv_cnt+:8] <= row_in_stream;
+                    if (recv_cnt < IMG_COL)
+                        row_a_reg[PIXEL_SIZE*recv_cnt+:PIXEL_SIZE] <= row_in_stream;
 
-                    else if (recv_cnt < 32)
-                        row_b_reg[8*(recv_cnt-16)+:8] <= row_in_stream;
+                    else if (recv_cnt < 2*IMG_COL)
+                        row_b_reg[PIXEL_SIZE*(recv_cnt-(1*IMG_COL))+:PIXEL_SIZE] <= row_in_stream;
 
-                    else if (recv_cnt < 48)
-                        row_c_reg[8*(recv_cnt-32)+:8] <= row_in_stream;
+                    else if (recv_cnt < 3*IMG_COL)
+                        row_c_reg[PIXEL_SIZE*(recv_cnt-2*(IMG_COL))+:PIXEL_SIZE] <= row_in_stream;
 
-                    if (recv_cnt + 1 == 16*3) begin
+                    if (recv_cnt + 1 == 3*IMG_COL) begin
                         req_cnt <= 'd0;
                         recv_cnt <= 'd0;
                         rows_rdy <= 'd1;
@@ -132,7 +132,7 @@ always @(posedge clk) begin
                 
                 row_abc_valid <= 'd0;
 
-                if (req_cnt < 16 && !row_d_valid) begin
+                if (req_cnt < IMG_COL && !row_d_valid) begin
                     pixel_req <= 1;
                     req_cnt <= req_cnt + 1;
                 end
@@ -141,17 +141,17 @@ always @(posedge clk) begin
 
                 if(pixel_valid && !row_d_valid) begin
                     /*
-                    for (i=0; i<15; i=i+1) begin
-                        row_d_reg[i*8+:8] <= row_d_reg[(i+1)*8+:8];
+                    for (i=0; i<IMG_COL-1; i=i+1) begin
+                        row_d_reg[i*PIXEL_SIZE+:PIXEL_SIZE] <= row_d_reg[(i+1)*PIXEL_SIZE+:PIXEL_SIZE];
                     end
-                    row_d_reg[8*15+:8] <= row_in_stream;
+                    row_d_reg[PIXEL_SIZE*(IMG_COL-1)+:PIXEL_SIZE] <= row_in_stream;
                     */
                     recv_cnt <= recv_cnt + 1;
 
-                    if (recv_cnt < 16)
-                        row_d_reg[8*recv_cnt+:8] <= row_in_stream;
+                    if (recv_cnt < IMG_COL)
+                        row_d_reg[PIXEL_SIZE*recv_cnt+:PIXEL_SIZE] <= row_in_stream;
 
-                    if (recv_cnt + 1 == 16) begin
+                    if (recv_cnt + 1 == IMG_COL) begin
                         row_d_valid <= 'd1;
                     end
                 end
@@ -172,7 +172,7 @@ always @(posedge clk) begin
                 req_cnt <= 'd0;
                 recv_cnt <= 'd0;
 
-                if (row_cnt == 15) img_done <= 'd1;
+                if (row_cnt == IMG_ROW-1) img_done <= 'd1;
             end
             endcase
         end

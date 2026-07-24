@@ -1,13 +1,13 @@
 `timescale 1ns/1ps
 
-module pixel_rdr (
-    output reg [7:0] pixel_out, //Gives output
+module pixel_rdr #(parameter PIXEL_SIZE = 8)
+(   output reg [PIXEL_SIZE-1 :0] pixel_out, //Gives output
     output reg pixel_valid, //Output saying pixel is valid
     output reg [7:0] rd_addr,//Goes to image_memory module
 
     input clk,
     input rst,
-    input [7:0] pixel_in, //Comes from image_memory module
+    input [PIXEL_SIZE-1:0] pixel_in, //Comes from image_memory module
     input wire pixel_req //Request comes from line buffer
 );
 

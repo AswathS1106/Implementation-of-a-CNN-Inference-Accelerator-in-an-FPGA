@@ -1,21 +1,20 @@
 `timescale 1ns/1ps
 
-module feature_mat_mem (
-    output reg signed [23:0] rd_data,
+module feature_mat_mem #(parameter PIXEL_SIZE = 8, WT_BI_SIZE = 12, FT_COL = 14, FT_ROW = 14)
+(   output reg signed [(PIXEL_SIZE + WT_BI_SIZE + 4)-1:0] rd_data,
     output reg rd_data_valid,
     output reg mem_full,
 
-    input signed [23:0] wr_data,
+    input signed [(PIXEL_SIZE + WT_BI_SIZE + 4)-1:0] wr_data,
     input wr_valid,
 
     input clk,
     input rst,
 
     input [7:0] rd_addr,
-    input rd_valid
-);
+    input rd_valid);
 
-reg signed [23:0] feature_mat_arr [0:14*14-1];
+reg signed [(PIXEL_SIZE + WT_BI_SIZE + 4)-1:0] feature_mat_arr [0:FT_ROW*FT_COL-1];
 integer i;
 reg [7:0] wr_addr;
 
@@ -25,7 +24,7 @@ initial begin
     rd_data_valid = 'd0;
     rd_data = 'd0;
 
-    for (i=0; i<14*14; i=i+1) begin
+    for (i=0; i<FT_ROW*FT_COL; i=i+1) begin
         feature_mat_arr[i] = 'd0;
     end
 end
@@ -39,7 +38,7 @@ always @(posedge clk) begin
         rd_data_valid <= 'd0;
         rd_data <= 'd0;
 
-        for (i=0; i<14*14; i=i+1) begin
+        for (i=0; i<FT_ROW*FT_COL; i=i+1) begin
             feature_mat_arr[i] <= 'd0;
         end
     end
@@ -50,7 +49,7 @@ always @(posedge clk) begin
             feature_mat_arr[wr_addr] <= wr_data;
             wr_addr <= wr_addr + 1;
                 
-            if (wr_addr == 195) begin 
+            if (wr_addr == FT_ROW*FT_COL-1) begin 
                     mem_full <= 'd1;
                     wr_addr <= 'd0;
             end

@@ -1,20 +1,19 @@
 `timescale 1ns/1ps
 
-module max_pool(
-    input clk,
+module max_pool #(parameter PIXEL_SIZE = 8, WT_BI_SIZE = 12)
+(   input clk,
     input rst,
 
-    input signed [23:0] feature_data,
+    input signed [(PIXEL_SIZE + WT_BI_SIZE + 4)-1:0] feature_data,
     input feature_valid,
 
-    output reg signed [23:0] max_out,
-    output reg max_valid
-);
+    output reg signed [(PIXEL_SIZE + WT_BI_SIZE + 4)-1:0] max_out,
+    output reg max_valid);
 
-reg signed [23:0] current_max;
+reg signed [(PIXEL_SIZE + WT_BI_SIZE + 4)-1:0] current_max;
 reg [2:0] sample_count;
 
-wire signed [23:0] next_max;
+wire signed [(PIXEL_SIZE + WT_BI_SIZE + 4)-1:0] next_max;
 assign next_max = (sample_count == 0) ? feature_data : 
                         ((feature_data > current_max) ? feature_data : current_max);
 

@@ -1,23 +1,23 @@
 `timescale 1ns/1ps
 
-module mac(
+module mac #(parameter PIXEL_SIZE = 8, WT_BI_SIZE = 12) (
     input clk,
     input rst,
     input clear,
 
-    input [7:0] pixel,
-    input signed [12-1:0] weight,
+    input [PIXEL_SIZE-1 :0] pixel,
+    input signed [WT_BI_SIZE-1:0] weight,
 
     input valid_in,
 
-    output wire signed [23:0] sum
+    output wire signed [(PIXEL_SIZE + WT_BI_SIZE + 4)-1:0] sum
 );
     
-reg signed [23:0] sum_reg;
+reg signed [(PIXEL_SIZE + WT_BI_SIZE + 4)-1:0] sum_reg;
 assign sum = sum_reg;
 
-wire signed [23:0] p_ext = {16'd0, pixel};
-wire signed [23:0] w_ext = {{12{weight[11]}}, weight};
+wire signed [(PIXEL_SIZE + WT_BI_SIZE + 4)-1:0] p_ext = {{(WT_BI_SIZE + 4){1'b0}}, pixel};
+wire signed [(PIXEL_SIZE + WT_BI_SIZE + 4)-1:0] w_ext = {{(PIXEL_SIZE + 4){weight[WT_BI_SIZE-1]}}, weight};
 
 
 initial begin
@@ -32,39 +32,38 @@ always @(posedge clk) begin
 end
 endmodule
 
-module mac_int #(parameter WT_FILE_NAME = "default_file.mem",
-BIAS_FILE_NAME = "default_file.mem"
-) (
-    output reg signed [23:0] conv_sum,//Sum goes to Relu
+module mac_int #(parameter WT_FILE_NAME = "default_file.mem", BIAS_FILE_NAME = "default_file.mem",
+                 parameter PIXEL_SIZE = 8, WT_BI_SIZE = 12)
+(   output reg signed [(PIXEL_SIZE + WT_BI_SIZE + 4)-1 :0] conv_sum,//Sum goes to Relu
     output reg next_win_req,//Signal to Win. Gen. for new window. Current window consumed
     output reg wr_valid,//Signal saying valid data sent to feature matrix memory
 
     input clk,
     input rst,
 
-    //input wire signed [12-1:0] bias,
-    //input wire [12*9-1:0] weights,//Follows Q3.8 fixed point signed arithmatic
-    input [8*9-1:0] pixel_win,//pixel window from the win. gen.
+    //input wire signed [WT_BI_SIZE-1:0] bias,
+    //input wire [WT_BI_SIZE*9-1:0] weights,//Follows Q3.8 fixed point signed arithmatic
+    input [PIXEL_SIZE*9-1:0] pixel_win,//pixel window from the win. gen.
     input win_valid//signal saying window is valid and can be used
 );
 
 
-    reg signed [12-1:0] weights [0:8];
-    reg signed [12-1:0] bias [0:0];
+    reg signed [WT_BI_SIZE-1:0] weights [0:9-1];
+    reg signed [WT_BI_SIZE-1:0] bias [0:0];
 
-    wire signed [23:0] mac0_sum;
-    reg [7:0] mac0_pixel;
-    reg signed [12-1:0] mac0_weight;
+    wire signed [(PIXEL_SIZE + WT_BI_SIZE + 4)-1 :0] mac0_sum;
+    reg [PIXEL_SIZE-1 :0] mac0_pixel;
+    reg signed [WT_BI_SIZE-1:0] mac0_weight;
     reg mac0_valid_in;
 
-    wire signed [23:0] mac1_sum;
-    reg [7:0] mac1_pixel;
-    reg signed [12-1:0] mac1_weight;
+    wire signed [(PIXEL_SIZE + WT_BI_SIZE + 4)-1:0] mac1_sum;
+    reg [PIXEL_SIZE-1:0] mac1_pixel;
+    reg signed [WT_BI_SIZE-1:0] mac1_weight;
     reg mac1_valid_in;
     
-    wire signed [23:0] mac2_sum;
-    reg [7:0] mac2_pixel;
-    reg signed [12-1:0] mac2_weight;
+    wire signed [(PIXEL_SIZE + WT_BI_SIZE + 4)-1:0] mac2_sum;
+    reg [PIXEL_SIZE-1 :0] mac2_pixel;
+    reg signed [WT_BI_SIZE-1 :0] mac2_weight;
     reg mac2_valid_in;
 
     reg clear;
@@ -78,9 +77,12 @@ BIAS_FILE_NAME = "default_file.mem"
     localparam SUM = 'd5;
     localparam DONE = 'd6;
 
-    mac mac0 (.clk(clk), .rst(rst), .clear(clear), .pixel(mac0_pixel), .weight(mac0_weight), .valid_in(mac0_valid_in), .sum(mac0_sum));
-    mac mac1 (.clk(clk), .rst(rst), .clear(clear), .pixel(mac1_pixel), .weight(mac1_weight), .valid_in(mac1_valid_in), .sum(mac1_sum));
-    mac mac2 (.clk(clk), .rst(rst), .clear(clear), .pixel(mac2_pixel), .weight(mac2_weight), .valid_in(mac2_valid_in), .sum(mac2_sum));
+    mac #(.PIXEL_SIZE(PIXEL_SIZE), .WT_BI_SIZE(WT_BI_SIZE))
+    mac0 (.clk(clk), .rst(rst), .clear(clear), .pixel(mac0_pixel), .weight(mac0_weight), .valid_in(mac0_valid_in), .sum(mac0_sum));
+    mac #(.PIXEL_SIZE(PIXEL_SIZE), .WT_BI_SIZE(WT_BI_SIZE))
+    mac1 (.clk(clk), .rst(rst), .clear(clear), .pixel(mac1_pixel), .weight(mac1_weight), .valid_in(mac1_valid_in), .sum(mac1_sum));
+    mac #(.PIXEL_SIZE(PIXEL_SIZE), .WT_BI_SIZE(WT_BI_SIZE))
+    mac2 (.clk(clk), .rst(rst), .clear(clear), .pixel(mac2_pixel), .weight(mac2_weight), .valid_in(mac2_valid_in), .sum(mac2_sum));
 
     initial begin
         mac0_pixel = 'd0;
@@ -104,37 +106,37 @@ BIAS_FILE_NAME = "default_file.mem"
         case(state)
         LOAD0:
         begin
-            mac0_pixel  = pixel_win[0*8+:8];
+            mac0_pixel  = pixel_win[0*PIXEL_SIZE+:PIXEL_SIZE];
             mac0_weight = $signed(weights[0]);
 
-            mac1_pixel  = pixel_win[3*8+:8];
+            mac1_pixel  = pixel_win[3*PIXEL_SIZE+:PIXEL_SIZE];
             mac1_weight = $signed(weights[3]);
 
-            mac2_pixel  = pixel_win[6*8+:8];
+            mac2_pixel  = pixel_win[6*PIXEL_SIZE+:PIXEL_SIZE];
             mac2_weight = $signed(weights[6]);
         end
 
         LOAD1:
         begin
-            mac0_pixel  = pixel_win[1*8+:8];
+            mac0_pixel  = pixel_win[1*PIXEL_SIZE+:PIXEL_SIZE];
             mac0_weight = $signed(weights[1]);
 
-            mac1_pixel  = pixel_win[4*8+:8];
+            mac1_pixel  = pixel_win[4*PIXEL_SIZE+:PIXEL_SIZE];
             mac1_weight = $signed(weights[4]);
 
-            mac2_pixel  = pixel_win[7*8+:8];
+            mac2_pixel  = pixel_win[7*PIXEL_SIZE+:PIXEL_SIZE];
             mac2_weight = $signed(weights[7]);
         end
 
         LOAD2:
         begin
-            mac0_pixel  = pixel_win[2*8+:8];
+            mac0_pixel  = pixel_win[2*PIXEL_SIZE+:PIXEL_SIZE];
             mac0_weight = $signed(weights[2]);
 
-            mac1_pixel  = pixel_win[5*8+:8];
+            mac1_pixel  = pixel_win[5*PIXEL_SIZE+:PIXEL_SIZE];
             mac1_weight = $signed(weights[5]);
 
-            mac2_pixel  = pixel_win[8*8+:8];
+            mac2_pixel  = pixel_win[8*PIXEL_SIZE+:PIXEL_SIZE];
             mac2_weight = $signed(weights[8]);
         end
 

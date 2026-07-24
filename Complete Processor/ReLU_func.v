@@ -1,12 +1,11 @@
 `timescale 1ns/1ps
 
-module ReLU_func (
-    output reg signed [23:0] out,
-    input signed [23:0] in
-);
+module ReLU_func #(parameter PIXEL_SIZE = 8, WT_BI_SIZE = 12)
+(   output reg signed [(PIXEL_SIZE + WT_BI_SIZE + 4)-1 :0] out,
+    input signed [(PIXEL_SIZE + WT_BI_SIZE + 4)-1:0] in );
 
 always @ (*) begin
-    if (in[23]) out = 'd0;
+    if (in[(PIXEL_SIZE + WT_BI_SIZE + 4)-1]) out = 'd0;
     else out = in;
 end
 

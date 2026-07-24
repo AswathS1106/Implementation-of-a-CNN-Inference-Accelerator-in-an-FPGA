@@ -1,20 +1,21 @@
 `timescale 1ns/1ps
 
-module neuron #(parameter WT_FILE_NAME = "weights.mem", parameter BIAS_FILE_NAME = "bias.mem") (
-    output reg signed [43:0] neuron_output,
+module neuron #(parameter WT_FILE_NAME = "weights.mem", parameter BIAS_FILE_NAME = "bias.mem",
+                parameter WT_BI_SIZE = 12, PIXEL_SIZE = 8, POOL_ROW = 7, POOL_COL = 7)
+(   output reg signed [(((PIXEL_SIZE + WT_BI_SIZE + 4) + WT_BI_SIZE) + 8) - 1:0] neuron_output,
     output reg output_valid,
     output reg nxt_rd_req, // data request receipts sent to memory module
 
     input clk,
     input rst,
 
-    input signed [23:0] neuron_input,
+    input signed [(PIXEL_SIZE + WT_BI_SIZE + 4)-1:0] neuron_input,
     input start_mac //connects to mem_full in memory module
 );
 
-reg signed [12-1:0] weights [0:7*7*2-1];
-reg signed [12-1:0] bias [0:0];
-reg signed [43:0] acc;
+reg signed [WT_BI_SIZE-1:0] weights [0:POOL_ROW*POOL_COL*2-1];
+reg signed [WT_BI_SIZE-1:0] bias [0:0];
+reg signed [(((PIXEL_SIZE + WT_BI_SIZE + 4) + WT_BI_SIZE) + 8) - 1:0] acc;
 reg clear;
 
 reg [6:0] wt_addr;
@@ -29,7 +30,7 @@ initial begin
 end
 
 always @(posedge clk) begin
-    if(rst | clear) begin
+    if(rst || clear) begin
         acc <= $signed(bias[0]) << 8;
         nxt_rd_req <= 'd0;
         clear <= 'd0;
@@ -40,8 +41,7 @@ always @(posedge clk) begin
         mac_en <= 'd0;
     end
     else begin
-        // Emitting 98 requests
-        if (start_mac && (req_cnt < 'd98)) begin 
+        if (start_mac && (req_cnt < POOL_ROW*POOL_COL*2)) begin 
             nxt_rd_req <= 1'b1;
             req_cnt <= req_cnt + 1'b1;
         end else begin
@@ -51,7 +51,7 @@ always @(posedge clk) begin
         mac_en <= nxt_rd_req; 
 
         if (mac_en) begin
-            if (wt_addr == 7*7*2 - 1) begin // 97
+            if (wt_addr == POOL_ROW*POOL_COL*2 - 1) begin
                 // Assign final calculation to neuron_output
                 neuron_output <= acc + ($signed(weights[wt_addr]) * $signed(neuron_input));
                 output_valid  <= 1'b1;

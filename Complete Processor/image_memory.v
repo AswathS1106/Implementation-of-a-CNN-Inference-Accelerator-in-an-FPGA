@@ -1,13 +1,13 @@
 `timescale 1ns/1ps
 
-module image_memory #( parameter FILE_NAME = "image_file.mem") (
-    output reg [7:0] pixel_out,
+module image_memory #( parameter FILE_NAME = "image_file.mem",
+                       parameter PIXEL_SIZE = 8, IMG_ROW = 16, IMG_COL = 16)
+(   output reg [PIXEL_SIZE-1:0] pixel_out,
     input wire clk,
     input wire rst,
-    input wire [7:0] rd_addr
-);
+    input wire [7:0] rd_addr );
 
-reg [7:0] image_memory [0:16*16-1];
+reg [PIXEL_SIZE-1:0] image_memory [0:IMG_ROW*IMG_COL-1];
 
 //integer i;
 
