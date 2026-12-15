@@ -37,17 +37,14 @@ Weights and biases use **12-bit signed fixed-point** values with 8 fractional bi
 
 ## FPGA implementation results
 
-My project partner and I compared two ways to compute a 3 × 3 convolution. The design in this repository corresponds to **Version 1** in our comparison. We used **Vivado 2025.2** with a Xilinx Zynq `xc7z030ffg676-1` target and a 10 ns clock period.
+I synthesized and implemented the design in **Vivado 2025.2** for the Xilinx Zynq `xc7z030ffg676-1`. With a 10 ns clock period (100 MHz), Vivado reported **+2.083 ns of worst setup slack**.
 
-| Metric | Version 1 · 3 MACs per filter | Version 2 · 9 MACs per filter |
+| FPGA resource | Used | Utilization |
 | --- | ---: | ---: |
-| Look-up tables (LUTs) | 6,967 (8.86%) | 33,491 (42.61%) |
-| Registers | 12,656 (8.05%) | 12,770 (8.12%) |
-| DSP slices | 16 | 0 |
-| Block RAM tiles | 1.5 | 0 |
-| Worst setup slack at 100 MHz | **+2.083 ns** | −9.142 ns |
-
-The biggest lesson for me was that doing more work in one cycle can make the clock target harder to meet. Version 2 computed all nine products and their sum in one combinational stage. Version 1 spread the work across cycles and met timing with **2.083 ns to spare**. The designs also used different bit widths and FPGA resources, so the MAC count alone cannot explain the difference.
+| Look-up tables (LUTs) | 6,967 | 8.86% |
+| Registers | 12,656 | 8.05% |
+| DSP slices | 16 | 4.00% |
+| Block RAM tiles | 1.5 | 0.57% |
 
 ## Run the simulation
 
